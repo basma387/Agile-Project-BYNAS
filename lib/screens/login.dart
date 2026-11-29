@@ -1,7 +1,13 @@
+import 'package:bynas/screens/jobBoard_careerOffice.dart';
 import 'package:bynas/theme/colors.dart';
 import 'package:bynas/theme/textStyles.dart';
 import 'package:flutter/material.dart';
+import 'package:firebase_auth/firebase_auth.dart'; 
+import 'package:cloud_firestore/cloud_firestore.dart'; // Added for routing
+import 'package:bynas/screens/jobBoard_company.dart';
 
+
+// import 'package:bynas/screens/student/student_home_screen.dart'; // <-- UNCOMMENT THIS IF YOU HAVE A STUDENT DASHBOARD
 
 class LoginScreen extends StatefulWidget {
   const LoginScreen({super.key});
@@ -15,12 +21,92 @@ class _LoginScreenState extends State<LoginScreen> {
   final _emailController = TextEditingController();
   final _passwordController = TextEditingController();
   bool _obscurePassword = true;
+  bool _isLoading = false;
+
+  // The hardcoded UID for the Career Office
+  final String _careerOfficeUid = "HRZeMt3LR3UeB34emCFh4hz7td43";
 
   @override
   void dispose() {
     _emailController.dispose();
     _passwordController.dispose();
     super.dispose();
+  }
+
+  Future<void> _signIn() async {
+    if (!_formKey.currentState!.validate()) return;
+
+    setState(() => _isLoading = true);
+
+    try {
+      // 1. Sign in with Firebase Auth
+      UserCredential credential = await FirebaseAuth.instance.signInWithEmailAndPassword(
+        email: _emailController.text.trim(),
+        password: _passwordController.text.trim(),
+      );
+
+      if (!mounted) return;
+
+      String uid = credential.user!.uid;
+
+      // 2. Route based on who logged in
+      if (uid == _careerOfficeUid) {
+        // It's the Career Office
+        Navigator.pushReplacement(
+          context,
+          MaterialPageRoute(builder: (context) => const JobBoardCareerOffice()),
+        );
+      } else {
+        // Check if it's a Company (we saved this to Firestore during signup)
+        DocumentSnapshot companyDoc = await FirebaseFirestore.instance
+            .collection('companies')
+            .doc(uid)
+            .get();
+
+        if (companyDoc.exists) {
+          // It's a Company
+          Navigator.pushReplacement(
+            context,
+            MaterialPageRoute(builder: (context) => const JobBoardCompany()), // <-- Update with your Company Screen
+          );
+          
+          // --- TEMPORARY FALLBACK FOR TESTING ---
+          // If you haven't built the Company screen yet, this will prevent a crash:
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(content: Text('Logged in as Company! (Company Dashboard not imported yet)')),
+          );
+          
+        } else {
+          // If not in companies, assume Student (or handle error)
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(content: Text('Logged in as Student! (Student Dashboard not imported yet)')),
+          );
+          
+          // Navigator.pushReplacement(
+          //   context,
+          //   MaterialPageRoute(builder: (context) => const StudentHomeScreen()),
+          // );
+        }
+      }
+
+    } on FirebaseAuthException catch (e) {
+      if (!mounted) return;
+      String errorMessage = 'Login failed. Please check your credentials.';
+      if (e.code == 'invalid-credential' || e.code == 'wrong-password' || e.code == 'user-not-found') {
+        errorMessage = 'Email or password incorrect.';
+      }
+      
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(errorMessage), backgroundColor: Colors.redAccent),
+      );
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('An error occurred: $e'), backgroundColor: Colors.redAccent),
+      );
+    } finally {
+      if (mounted) setState(() => _isLoading = false);
+    }
   }
 
   @override
@@ -92,7 +178,6 @@ class _LoginScreenState extends State<LoginScreen> {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   const SizedBox(height: 9),
-                  // Welcome Back
                   Center(
                   child: RichText(
                     text: TextSpan(
@@ -148,7 +233,6 @@ class _LoginScreenState extends State<LoginScreen> {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        // Account Login Header
                         Row(
                           mainAxisAlignment: MainAxisAlignment.center,
                           children: [
@@ -160,18 +244,15 @@ class _LoginScreenState extends State<LoginScreen> {
                                 fontWeight:FontWeight.bold,
                               ),
                             ),
-                            
                           ],
                         ),
 
                         Divider(color:ColorManager.teal, thickness:1, ),
                         const SizedBox(height: 24),
 
-                        // Email Label
                         Text("Email or ID", style: TextStyles.subtitleBlack),
                         const SizedBox(height: 8),
                         
-                        // Email Field
                         TextFormField(
                           controller: _emailController,
                           keyboardType: TextInputType.emailAddress,
@@ -199,7 +280,6 @@ class _LoginScreenState extends State<LoginScreen> {
                         ),
                         const SizedBox(height: 20),
 
-                        // Password Label & Forgot Password
                         Row(
                           mainAxisAlignment: MainAxisAlignment.spaceBetween,
                           children: [
@@ -218,7 +298,6 @@ class _LoginScreenState extends State<LoginScreen> {
                         ),
                         const SizedBox(height: 8),
 
-                        // Password Field
                         TextFormField(
                           controller: _passwordController,
                           obscureText: _obscurePassword,
@@ -253,26 +332,30 @@ class _LoginScreenState extends State<LoginScreen> {
                         ),
                         const SizedBox(height: 24),
 
-                        // Sign In Button
                         SizedBox(
                           width: double.infinity,
                           height: 55,
                           child: ElevatedButton(
-                            onPressed: () {
-                              if (_formKey.currentState!.validate()) {
-                                // TODO: Firebase Auth
-                              }
-                            },
+                            onPressed: _isLoading ? null : _signIn, 
                             style: ElevatedButton.styleFrom(
                               backgroundColor: ColorManager.gold,
                               foregroundColor: ColorManager.navy,
                               shape: RoundedRectangleBorder(
                                 borderRadius: BorderRadius.circular(12),
-                                side: const BorderSide(color: ColorManager.navy, width: 1.5), // Hard shadow look
+                                side: const BorderSide(color: ColorManager.navy, width: 1.5),
                               ),
                               elevation: 0,
                             ),
-                            child: Row(
+                            child: _isLoading 
+                                ? const SizedBox(
+                                    height: 24, 
+                                    width: 24, 
+                                    child: CircularProgressIndicator(
+                                      color: ColorManager.navy, 
+                                      strokeWidth: 2,
+                                    ),
+                                  )
+                                : Row(
                               mainAxisAlignment: MainAxisAlignment.center,
                               children: [
                                 Text(
@@ -286,12 +369,10 @@ class _LoginScreenState extends State<LoginScreen> {
                                 const Icon(Icons.arrow_forward, color: ColorManager.navy),
                               ],
                             ),
-                            
                           ),
                         ),
                         const SizedBox(height: 24),
 
-                        // OR SSO Divider
                         Row(
                           children: [
                             Expanded(child: Divider(color: ColorManager.grey.withOpacity(0.5))),
@@ -312,7 +393,6 @@ class _LoginScreenState extends State<LoginScreen> {
                         ),
                         const SizedBox(height: 24),
 
-                        // SSO Buttons
                         Row(
                           children: [
                             Expanded(
@@ -363,7 +443,6 @@ class _LoginScreenState extends State<LoginScreen> {
 
                         const SizedBox(height: 40),
 
-                        // Footer Sign Up
                         Center(
                           child: Row(
                             mainAxisAlignment: MainAxisAlignment.center,
