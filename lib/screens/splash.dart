@@ -218,7 +218,9 @@ class SplashScreen extends StatelessWidget {
                           width: MediaQuery.of(context).size.width * 0.8,
                           height: 55,
                           child: ElevatedButton(
-                            onPressed: () {},
+                            onPressed: () {
+                              Navigator.pushNamed(context, '/signup');
+                            },
                             style: ElevatedButton.styleFrom(
                               backgroundColor: ColorManager.darkBlue,
                               shape: RoundedRectangleBorder(
@@ -229,7 +231,7 @@ class SplashScreen extends StatelessWidget {
                               mainAxisAlignment: MainAxisAlignment.center,
                               children: [
                                 Text(
-                                  "Sign Up as Student ",
+                                  "Sign Up",
                                   style: TextStyles.subtitleBlack.copyWith(
                                     color: Colors.white,
                                   ),
@@ -282,46 +284,6 @@ class SplashScreen extends StatelessWidget {
                           ),
                         ),
                         const SizedBox(height: 15),
-
-                        // Employer Button (Solid Gold)
-                        SizedBox(
-                          width: MediaQuery.of(context).size.width * 0.8,
-                          height: 55,
-                          child: ElevatedButton(
-                            onPressed: () {
-                              Navigator.push(
-                                context,
-                                MaterialPageRoute(
-                                  builder: (context) => FormScreen(),
-                                ),
-                              );
-                            },
-                            style: ElevatedButton.styleFrom(
-                              backgroundColor: ColorManager.gold,
-                              shape: RoundedRectangleBorder(
-                                borderRadius: BorderRadius.circular(12),
-                              ),
-                              elevation: 0,
-                            ),
-                            child: Row(
-                              mainAxisAlignment: MainAxisAlignment.center,
-                              children: [
-                                const Icon(
-                                  Icons.business,
-                                  color: ColorManager.navy,
-                                  size: 18,
-                                ),
-                                const SizedBox(width: 8),
-                                Text(
-                                  "Make a Post (Employers)",
-                                  style: TextStyles.subtitleBlack.copyWith(
-                                    color: ColorManager.navy,
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                        ),
                       ],
                     ),
                   ),
@@ -334,7 +296,8 @@ class SplashScreen extends StatelessWidget {
     );
   }
 
-  // Helper widget for the stats row
+
+
   Widget _buildStatItem(String value, String label, {bool isGold = false}) {
     return Column(
       children: [
