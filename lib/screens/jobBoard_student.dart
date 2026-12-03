@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import 'package:bynas/theme/widgets2/student_board_widgets.dart';
+import 'package:bynas/widget/student_board_widgets.dart';
 
 /// ------------------------------------------------------------
 /// Screen

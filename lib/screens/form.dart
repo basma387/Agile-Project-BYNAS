@@ -1,6 +1,8 @@
 import 'package:bynas/theme/colors.dart';
 import 'package:flutter/material.dart';
-
+import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:firebase_auth/firebase_auth.dart';
+import 'package:bynas/models/job_posting.dart'; 
 
 // FormScreen: Screen for creating a new job post
 class FormScreen extends StatefulWidget {
@@ -17,17 +19,30 @@ class _FormScreenState extends State<FormScreen> {
 
   // Controllers used to retrieve user input
   final companyNameController = TextEditingController();
+  final jobTitleController = TextEditingController(); // Added for Job Title
   final jobDescriptionController = TextEditingController();
   final requirementsController = TextEditingController();
-  final deadlineController = TextEditingController();
+  final countryController = TextEditingController(); // Added
+  final durationController = TextEditingController(); // Added
+  
+  // Variables for dropdowns and date picker
+  String _arrangement = 'onsite';
+  String _workHours = 'full time';
+  String _compensation = 'paid';
+  DateTime _selectedDeadline = DateTime.now().add(const Duration(days: 30));
+  
+  // Loading state to prevent double-clicks
+  bool _isSubmitting = false;
 
   // Dispose controllers to release resources
   @override
   void dispose() {
     companyNameController.dispose();
+    jobTitleController.dispose();
     jobDescriptionController.dispose();
     requirementsController.dispose();
-    deadlineController.dispose();
+    countryController.dispose();
+    durationController.dispose();
     super.dispose();
   }
 
@@ -35,11 +50,11 @@ class _FormScreenState extends State<FormScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       // Screen background color
-      backgroundColor:ColorManager.beige,
+      backgroundColor: ColorManager.beige,
 
       // Top navigation bar
       appBar: AppBar(
-        backgroundColor:ColorManager.beige,
+        backgroundColor: ColorManager.beige,
         elevation: 0,
 
         // Back button to return to the previous screen
@@ -126,8 +141,6 @@ class _FormScreenState extends State<FormScreen> {
                     'Enter company name',
                     Icons.business_outlined,
                   ),
-
-                  // Validate that the company name is not empty
                   validator: (value) {
                     if (value == null || value.trim().isEmpty) {
                       return 'Please enter the company name';
@@ -138,7 +151,25 @@ class _FormScreenState extends State<FormScreen> {
 
                 const SizedBox(height: 20),
 
-                // 2. Job Description Field
+                // 2. Job Title Field
+                TextFormField(
+                  controller: jobTitleController,
+                  decoration: _inputDecoration(
+                    'Job Title',
+                    'e.g. Software Engineering Intern',
+                    Icons.title,
+                  ),
+                  validator: (value) {
+                    if (value == null || value.trim().isEmpty) {
+                      return 'Please enter the job title';
+                    }
+                    return null;
+                  },
+                ),
+
+                const SizedBox(height: 20),
+
+                // 3. Job Description Field
                 TextFormField(
                   controller: jobDescriptionController,
                   maxLines: 3,
@@ -147,8 +178,6 @@ class _FormScreenState extends State<FormScreen> {
                     'Describe the role and responsibilities',
                     Icons.description_outlined,
                   ),
-
-                  // Validate that the job description is not empty
                   validator: (value) {
                     if (value == null || value.trim().isEmpty) {
                       return 'Please enter the job description';
@@ -159,7 +188,7 @@ class _FormScreenState extends State<FormScreen> {
 
                 const SizedBox(height: 20),
 
-                // 3. Requirements Field
+                // 4. Requirements Field
                 TextFormField(
                   controller: requirementsController,
                   maxLines: 3,
@@ -168,8 +197,6 @@ class _FormScreenState extends State<FormScreen> {
                     'List the required skills',
                     Icons.list_alt_rounded,
                   ),
-
-                  // Validate that the requirements field is not empty
                   validator: (value) {
                     if (value == null || value.trim().isEmpty) {
                       return 'Please enter the requirements';
@@ -180,48 +207,164 @@ class _FormScreenState extends State<FormScreen> {
 
                 const SizedBox(height: 20),
 
-                // 4. Deadline Field
+                // 5. Country Field
                 TextFormField(
-                  controller: deadlineController,
+                  controller: countryController,
                   decoration: _inputDecoration(
-                    'Deadline',
-                    'e.g. 2026-12-31',
-                    Icons.calendar_today_outlined,
+                    'Country',
+                    'e.g. United States',
+                    Icons.public,
                   ),
-
-                  // Validate that the deadline is not empty
                   validator: (value) {
                     if (value == null || value.trim().isEmpty) {
-                      return 'Please enter the deadline';
+                      return 'Please enter a country';
                     }
                     return null;
                   },
                 ),
 
+                const SizedBox(height: 20),
+
+                // 6. Duration Field
+                TextFormField(
+                  controller: durationController,
+                  decoration: _inputDecoration(
+                    'Duration',
+                    'e.g. 3 Months',
+                    Icons.timer_outlined,
+                  ),
+                  validator: (value) {
+                    if (value == null || value.trim().isEmpty) {
+                      return 'Please enter a duration';
+                    }
+                    return null;
+                  },
+                ),
+
+                const SizedBox(height: 20),
+
+                // 7. Arrangement Dropdown
+                DropdownButtonFormField<String>(
+                  value: _arrangement,
+                  decoration: _inputDecoration('Arrangement', '', Icons.location_on_outlined),
+                  items: ['onsite', 'remote', 'hybrid']
+                      .map((String val) => DropdownMenuItem(value: val, child: Text(val.toUpperCase())))
+                      .toList(),
+                  onChanged: (val) => setState(() => _arrangement = val!),
+                ),
+
+                const SizedBox(height: 20),
+
+                // 8. Work Hours Dropdown
+                DropdownButtonFormField<String>(
+                  value: _workHours,
+                  decoration: _inputDecoration('Work Hours', '', Icons.access_time),
+                  items: ['full time', 'part time', 'flexible']
+                      .map((String val) => DropdownMenuItem(value: val, child: Text(val.toUpperCase())))
+                      .toList(),
+                  onChanged: (val) => setState(() => _workHours = val!),
+                ),
+
+                const SizedBox(height: 20),
+
+                // 9. Compensation Dropdown
+                DropdownButtonFormField<String>(
+                  value: _compensation,
+                  decoration: _inputDecoration('Compensation', '', Icons.attach_money),
+                  items: ['paid', 'unpaid']
+                      .map((String val) => DropdownMenuItem(value: val, child: Text(val.toUpperCase())))
+                      .toList(),
+                  onChanged: (val) => setState(() => _compensation = val!),
+                ),
+
+                const SizedBox(height: 20),
+
+                // 10. Deadline Date Picker
+                InkWell(
+                  onTap: () async {
+                    final pickedDate = await showDatePicker(
+                      context: context,
+                      initialDate: _selectedDeadline,
+                      firstDate: DateTime.now(),
+                      lastDate: DateTime(2030),
+                    );
+                    if (pickedDate != null) {
+                      setState(() => _selectedDeadline = pickedDate);
+                    }
+                  },
+                  child: InputDecorator(
+                    decoration: _inputDecoration('Deadline', '', Icons.calendar_today_outlined),
+                    child: Text(
+                      "${_selectedDeadline.year}-${_selectedDeadline.month.toString().padLeft(2, '0')}-${_selectedDeadline.day.toString().padLeft(2, '0')}",
+                      style: const TextStyle(fontSize: 16, color: ColorManager.darkBlue),
+                    ),
+                  ),
+                ),
+
                 const SizedBox(height: 35),
 
-                // 5. Submit Button
+                // 11. Submit Button
                 SizedBox(
                   height: 52,
                   child: ElevatedButton(
+                    onPressed: _isSubmitting 
+                        ? null 
+                        : () async {
+                            // Check if all form fields are valid
+                            if (formKey.currentState!.validate()) {
+                              setState(() => _isSubmitting = true);
+                              
+                              try {
+                                final uid = FirebaseAuth.instance.currentUser!.uid;
 
+                                // Create the JobPosting object using the form data
+                                final newJob = JobPosting(
+                                  id: '', // Firestore auto-generates this
+                                  companyId: uid,
+                                  companyNameCopy: companyNameController.text.trim(),
+                                  title: jobTitleController.text.trim(),
+                                  country: countryController.text.trim(),
+                                  duration: durationController.text.trim(),
+                                  arrangement: _arrangement,
+                                  workHours: _workHours,
+                                  compensation: _compensation,
+                                  deadline: _selectedDeadline,
+                                  status: 'pending', // Default for new posts
+                                  createdAt: DateTime.now(),
+                                  requirements: requirementsController.text.trim(),
+                                  description: jobDescriptionController.text.trim(),
+                                );
 
-                    onPressed: () {
+                                // Save to Firestore
+                                await FirebaseFirestore.instance
+                                    .collection('job_postings')
+                                    .add(newJob.toFirestore());
 
-                      // Check if all form fields are valid
-                      if (formKey.currentState!.validate()) {
-
-                        // Display success message when validation passes
-                        ScaffoldMessenger.of(context).showSnackBar(
-                          const SnackBar(
-                            content: Text(
-                              'Job Post Submitted Successfully!',
-                            ),
-                            backgroundColor: ColorManager.darkBlue,
-                          ),
-                        );
-                      }
-                    },
+                                if (context.mounted) {
+                                  ScaffoldMessenger.of(context).showSnackBar(
+                                    const SnackBar(
+                                      content: Text('Job Post Submitted Successfully!'),
+                                      backgroundColor: ColorManager.darkBlue,
+                                    ),
+                                  );
+                                  Navigator.pop(context); 
+                                }
+                              } catch (e) {
+                                if (context.mounted) {
+                                  ScaffoldMessenger.of(context).showSnackBar(
+                                    SnackBar(
+                                      content: Text('Error saving job: $e'),
+                                      backgroundColor: Colors.redAccent,
+                                    ),
+                                  );
+                                }
+                              } finally {
+                                if (context.mounted) {
+                                  setState(() => _isSubmitting = false);
+                                }
+                              }
+                            }
+                          },
 
                     // Submit button styling
                     style: ElevatedButton.styleFrom(
@@ -233,13 +376,19 @@ class _FormScreenState extends State<FormScreen> {
                       ),
                     ),
 
-                    child: const Text(
-                      'Submit Post',
-                      style: TextStyle(
-                        fontSize: 16,
-                        fontWeight: FontWeight.bold,
-                      ),
-                    ),
+                    child: _isSubmitting 
+                        ? const SizedBox(
+                            height: 24, 
+                            width: 24, 
+                            child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2),
+                          )
+                        : const Text(
+                            'Submit Post',
+                            style: TextStyle(
+                              fontSize: 16,
+                              fontWeight: FontWeight.bold,
+                            ),
+                          ),
                   ),
                 ),
               ],
@@ -257,20 +406,15 @@ class _FormScreenState extends State<FormScreen> {
       IconData icon,
       ) {
     return InputDecoration(
-
       labelText: label,
-
-      hintText: hint,
-
+      hintText: hint.isEmpty ? null : hint,
       // Prefix icon
       prefixIcon: Icon(
         icon,
         color: ColorManager.blue,
       ),
-
       filled: true,
       fillColor: Colors.white,
-
       // Default border style
       border: OutlineInputBorder(
         borderRadius: BorderRadius.circular(12),
@@ -278,7 +422,6 @@ class _FormScreenState extends State<FormScreen> {
           color: ColorManager.grey,
         ),
       ),
-
       // Border style when the field is enabled
       enabledBorder: OutlineInputBorder(
         borderRadius: BorderRadius.circular(12),
@@ -286,7 +429,6 @@ class _FormScreenState extends State<FormScreen> {
           color: ColorManager.grey.withOpacity(0.6),
         ),
       ),
-
       // Border style when the field is focused
       focusedBorder: OutlineInputBorder(
         borderRadius: BorderRadius.circular(12),
