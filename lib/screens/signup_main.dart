@@ -27,31 +27,42 @@ class _SignupMainScreenState extends State<SignupMainScreen> {
           alignment: Alignment.topCenter,
           child: SingleChildScrollView(
             child: Padding(
-              padding: const EdgeInsets.only(top: 10.0, bottom: 20.0, left: 20.0, right: 20.0),
+              padding: const EdgeInsets.only(
+                top: 10.0,
+                bottom: 20.0,
+                left: 20.0,
+                right: 20.0,
+              ),
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   SizedBox(
-                    width: 700, // Increased from 500 to 700
+                    width: 700,
                     child: Row(
                       mainAxisAlignment: MainAxisAlignment.start,
                       children: [
                         // Back Button
                         Container(
                           decoration: BoxDecoration(
-                            border: Border.all(color: ColorManager.gold.withOpacity(0.4)),
+                            border: Border.all(
+                              color: ColorManager.gold.withValues(alpha: 0.4),
+                            ),
                             borderRadius: BorderRadius.circular(8),
                           ),
                           child: IconButton(
-                            icon: const Icon(Icons.arrow_back_ios_new, color: ColorManager.gold, size: 19),
+                            icon: const Icon(
+                              Icons.arrow_back_ios_new,
+                              color: ColorManager.gold,
+                              size: 19,
+                            ),
                             onPressed: () {
                               Navigator.pushNamed(context, '/splash');
-                            }
+                            },
                           ),
                         ),
 
-                        SizedBox(width:260),
-                        
+                        const SizedBox(width: 260),
+
                         Container(
                           padding: const EdgeInsets.all(12),
                           decoration: BoxDecoration(
@@ -60,7 +71,6 @@ class _SignupMainScreenState extends State<SignupMainScreen> {
                           ),
                           child: Icon(Icons.school, color: gold, size: 60),
                         ),
-                        
                       ],
                     ),
                   ),
@@ -71,15 +81,24 @@ class _SignupMainScreenState extends State<SignupMainScreen> {
                   RichText(
                     text: TextSpan(
                       style: const TextStyle(
-                        fontSize: 32, 
-                        fontWeight: FontWeight.w800, 
+                        fontSize: 32,
+                        fontWeight: FontWeight.w800,
                         color: Colors.white,
                       ),
                       children: [
-                        const TextSpan(text: "Welcome to ", style: TextStyle(color:Colors.white, fontFamily:'Plus Jakarta Sans',),),
+                        const TextSpan(
+                          text: "Welcome to ",
+                          style: TextStyle(
+                            color: Colors.white,
+                            fontFamily: 'Plus Jakarta Sans',
+                          ),
+                        ),
                         TextSpan(
                           text: "GradLaunch",
-                          style: TextStyle(color: gold, fontFamily:'Plus Jakarta Sans',),
+                          style: TextStyle(
+                            color: gold,
+                            fontFamily: 'Plus Jakarta Sans',
+                          ),
                         ),
                       ],
                     ),
@@ -89,9 +108,11 @@ class _SignupMainScreenState extends State<SignupMainScreen> {
 
                   // --- MAIN CARD SECTION ---
                   Container(
-                    width: 700, // Increased from 500 to 700
-                    // Increased vertical padding to make it taller
-                    padding: const EdgeInsets.symmetric(horizontal: 40, vertical: 110),
+                    width: 700,
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 40,
+                      vertical: 110,
+                    ),
                     decoration: BoxDecoration(
                       color: beige,
                       borderRadius: BorderRadius.circular(30),
@@ -107,7 +128,7 @@ class _SignupMainScreenState extends State<SignupMainScreen> {
                     child: Column(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        Text(
+                        const Text(
                           "Sign Up as:",
                           style: TextStyle(
                             fontSize: 30,
@@ -122,9 +143,14 @@ class _SignupMainScreenState extends State<SignupMainScreen> {
                         _buildGoldButton(
                           text: "Student",
                           onTap: () {
+                            setState(() {
+                              selectedRole = 'Student';
+                            });
                             Navigator.push(
                               context,
-                              MaterialPageRoute(builder: (context) => const SignUpStudent()),
+                              MaterialPageRoute(
+                                builder: (context) => const SignUpScreen(),
+                              ),
                             );
                           },
                         ),
@@ -135,9 +161,15 @@ class _SignupMainScreenState extends State<SignupMainScreen> {
                         _buildGoldButton(
                           text: "Company",
                           onTap: () {
+                            setState(() {
+                              selectedRole = 'Company';
+                            });
                             Navigator.push(
                               context,
-                              MaterialPageRoute(builder: (context) => const SignupCompanyScreen()),
+                              MaterialPageRoute(
+                                builder: (context) =>
+                                const SignupCompanyScreen(),
+                              ),
                             );
                           },
                         ),
@@ -155,9 +187,12 @@ class _SignupMainScreenState extends State<SignupMainScreen> {
   }
 
   // Helper widget for the buttons
-  Widget _buildGoldButton({required String text, required VoidCallback onTap}) {
+  Widget _buildGoldButton({
+    required String text,
+    required VoidCallback onTap,
+  }) {
     return SizedBox(
-      width: 280, 
+      width: 280,
       height: 55,
       child: Container(
         decoration: const BoxDecoration(
@@ -185,7 +220,7 @@ class _SignupMainScreenState extends State<SignupMainScreen> {
             text,
             style: const TextStyle(
               fontSize: 24,
-              fontFamily: "JetBrainsMono",
+              fontFamily: "JetBrains Mono",
               fontWeight: FontWeight.w900,
             ),
           ),

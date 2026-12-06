@@ -10,3 +10,4 @@ class ColorManager{
   static const Color gold = Color(0xffE2A13E);
   static const Color darkBlue = Color(0xff074F57);
 }
+
