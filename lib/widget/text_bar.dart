@@ -2,7 +2,10 @@ import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 
 import '../theme/colors.dart';
+import 'colors.dart';
 
+/// Reusable field widget: label + text field
+/// استخدمه لأي حقل: Name, Job title, Country, Password, DOB, ...
 class LabeledField extends StatelessWidget {
   final String label;
   final String hint;

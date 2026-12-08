@@ -1,3 +1,4 @@
+import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
@@ -5,6 +6,14 @@ import '../theme/colors.dart';
 import '../widget/text_bar.dart';
 import 'jobBoard_student.dart';
 
+import '../theme/colors.dart';
+import '../widget/text_bar.dart';
+// Import your student job board screen file with the exact path in your project:
+import 'jobBoard_student.dart';
+
+/// ------------------------------------------------------------
+/// Sign up screen (2 steps)
+/// ------------------------------------------------------------
 class SignUpScreen extends StatefulWidget {
   const SignUpScreen({super.key});
 
@@ -14,17 +23,15 @@ class SignUpScreen extends StatefulWidget {
 
 class _SignUpScreenState extends State<SignUpScreen> {
   final _pageController = PageController();
-  final _cvUrlController = TextEditingController();
   int _page = 0;
-  bool _isLoading = false; 
 
   final _name = TextEditingController();
-  final _email = TextEditingController(); 
   final _job = TextEditingController();
   final _country = TextEditingController();
   final _password = TextEditingController();
   final _dob = TextEditingController();
   final _desc = TextEditingController();
+  PlatformFile? _cvFile; // CV file: _cvFile!.path / .bytes / .name
 
   void _goTo(int page) {
     _pageController.animateToPage(
@@ -59,16 +66,11 @@ class _SignUpScreenState extends State<SignUpScreen> {
     );
   }
 
-  Future<void> _submitSignUp() async {
+  void _submitSignUp() {
     // 1. Validate Step 1 fields
     if (_name.text.trim().isEmpty) {
       _goTo(0);
       _showError('Please enter your Name.');
-      return;
-    }
-    if (_email.text.trim().isEmpty || !_email.text.contains('@')) {
-      _goTo(0);
-      _showError('Please enter a valid Email.');
       return;
     }
     if (_job.text.trim().isEmpty) {
@@ -92,56 +94,26 @@ class _SignUpScreenState extends State<SignUpScreen> {
       return;
     }
 
-    // 2. Validate Step 2 fields
+    // 2. Validate Step 2 fields (Description and CV are optional)
     if (_dob.text.trim().isEmpty) {
       _showError('Please select your Date of Birth.');
       return;
     }
 
-    if (_cvUrlController.text.trim().isEmpty) {
-    _showError('Please provide a link to your CV.');
-    return;
-  }
-
-    setState(() => _isLoading = true);
-
-    try {
-    // 1. Create Auth Account
-    UserCredential cred = await FirebaseAuth.instance.createUserWithEmailAndPassword(
-      email: _email.text.trim(),
-      password: _password.text.trim(),
+    // 3. Navigate to the student job board screen
+    Navigator.pushAndRemoveUntil(
+      context,
+      MaterialPageRoute(
+        // Replace StudentJobBoardScreen with your actual class name
+        builder: (context) => const JobBoardStudent(),
+      ),
+          (route) => false,
     );
-    String uid = cred.user!.uid;
-
-    // 2. Save Student Data to Firestore (No Storage Upload!)
-    await FirebaseFirestore.instance.collection('students').doc(uid).set({
-      'name': _name.text.trim(),
-      'email': _email.text.trim(),
-      'majorOrJobTitle': _job.text.trim(),
-      'country': _country.text.trim(),
-      'dateOfBirth': _dob.text.trim(),
-      'description': _desc.text.trim(),
-      'cvUrl': _cvUrlController.text.trim(), // <--- Just save the string URL
-    });
-
-    // 3. Navigate to Job Board
-    if (mounted) {
-      Navigator.pushAndRemoveUntil(
-        context,
-        MaterialPageRoute(builder: (context) => const JobBoardStudent()),
-        (route) => false,
-      );
-    }
-  } catch (e) {
-    if (mounted) _showError('Error: ${e.toString()}');
-  } finally {
-    if (mounted) setState(() => _isLoading = false);
   }
-}
 
   @override
   void dispose() {
-    for (final c in [_name, _email, _job, _country, _password, _dob, _desc]) {
+    for (final c in [_name, _job, _country, _password, _dob, _desc]) {
       c.dispose();
     }
     _pageController.dispose();
@@ -197,7 +169,7 @@ class _SignUpScreenState extends State<SignUpScreen> {
     );
   }
 
-  // ---------------- Step 1: Name / Email / Job / Country / Password ----------------
+  // ---------------- Step 1: Name / Job / Country / Password ----------------
   Widget _stepOne() {
     return CreamCard(
       child: Row(
@@ -207,7 +179,6 @@ class _SignUpScreenState extends State<SignUpScreen> {
               child: Column(
                 children: [
                   LabeledField(label: 'Name', hint: 'Name', controller: _name),
-                  LabeledField(label: 'Email', hint: 'student@email.com', controller: _email), // Added Email
                   LabeledField(
                     label: 'Job title/ Major',
                     hint: 'Job Title',
@@ -241,80 +212,164 @@ class _SignUpScreenState extends State<SignUpScreen> {
     );
   }
 
-  // ---------------- Step 2: DOB / Description / CV / Sign up ----------------
+  // ---------------- Step 2: DOB / Description / CV / Google / Sign up ----------------
   Widget _stepTwo() {
-  return CreamCard(
-    child: Row(
-      children: [
-        IconButton(
-          onPressed: () => _goTo(0),
-          icon: const Icon(Icons.chevron_left, color: ColorManager.gold, size: 32),
-        ),
-        Expanded(
-          child: SingleChildScrollView(
-            child: Column(
-              children: [
-                LabeledField(
-                  label: 'Date of Birth',
-                  hint: 'dd/MM/yyyy',
-                  controller: _dob,
-                  readOnly: true,
-                  onTap: _pickDate,
-                ),
-                LabeledField(
-                  label: 'Description (optional)',
-                  hint: 'Description',
-                  controller: _desc,
-                  maxLines: 2,
-                ),
-                // REPLACED CvUploadField with a simple text field
-                LabeledField(
-                  label: 'CV Link (URL)',
-                  hint: 'https://drive.google.com/...',
-                  controller: _cvUrlController,
-                ),
-                const SizedBox(height: 14),
-                
-                Center(
-                  child: SizedBox(
-                    width: 210,
-                    height: 44,
-                    child: Container(
-                      decoration: const BoxDecoration(
-                        boxShadow: [BoxShadow(color: Colors.black, offset: Offset(0, 4), blurRadius: 0)],
-                        borderRadius: BorderRadius.all(Radius.circular(10)),
+    return CreamCard(
+      child: Row(
+        children: [
+          IconButton(
+            onPressed: () => _goTo(0),
+            icon: const Icon(
+              Icons.chevron_left,
+              color: ColorManager.gold,
+              size: 32,
+            ),
+          ),
+          Expanded(
+            child: SingleChildScrollView(
+              child: Column(
+                children: [
+                  LabeledField(
+                    label: 'Date of Birth',
+                    hint: 'dd/MM/yyyy',
+                    controller: _dob,
+                    readOnly: true,
+                    onTap: _pickDate,
+                  ),
+                  LabeledField(
+                    label: 'Description (optional)',
+                    hint: 'Description',
+                    controller: _desc,
+                    maxLines: 2,
+                  ),
+                  CvUploadField(
+                    file: _cvFile,
+                    onPicked: (f) => setState(() => _cvFile = f),
+                  ),
+                  const SizedBox(height: 14),
+                  // Divider: Or sign up with
+                  Row(
+                    children: [
+                      const Expanded(
+                        child: Divider(color: Colors.black38, thickness: 1),
                       ),
-                      child: ElevatedButton(
-                        onPressed: _isLoading ? null : _submitSignUp,
-                        style: ElevatedButton.styleFrom(
-                          backgroundColor: ColorManager.gold,
-                          foregroundColor: Colors.black,
-                          elevation: 0,
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(10),
-                            side: const BorderSide(color: Colors.black, width: 1.5),
+                      Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 10),
+                        child: Text(
+                          'Or sign up with',
+                          style: TextStyle(
+                            color: Colors.black.withValues(alpha: 0.7),
+                            fontSize: 12,
+                            fontWeight: FontWeight.w500,
                           ),
                         ),
-                        child: _isLoading 
-                          ? const CircularProgressIndicator(color: Colors.black)
-                          : const Text('Sign Up', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
+                      ),
+                      const Expanded(
+                        child: Divider(color: Colors.black38, thickness: 1),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 12),
+                  // Google Button only (without LinkedIn)
+                  Center(
+                    child: SizedBox(
+                      width: 170,
+                      height: 40,
+                      child: OutlinedButton(
+                        onPressed: () {
+                          // TODO: Google sign up
+                        },
+                        style: OutlinedButton.styleFrom(
+                          backgroundColor: Colors.white,
+                          foregroundColor: Colors.black,
+                          side: const BorderSide(
+                            color: Colors.black45,
+                            width: 1,
+                          ),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(20),
+                          ),
+                        ),
+                        child: const Row(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            Text(
+                              'G',
+                              style: TextStyle(
+                                fontSize: 18,
+                                fontWeight: FontWeight.bold,
+                                color: Colors.black87,
+                              ),
+                            ),
+                            SizedBox(width: 8),
+                            Text(
+                              'Google',
+                              style: TextStyle(
+                                fontSize: 14,
+                                fontStyle: FontStyle.italic,
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                          ],
+                        ),
                       ),
                     ),
                   ),
-                ),
-                const SizedBox(height: 10),
-              ],
+                  const SizedBox(height: 16),
+                  // Gold Sign Up Button
+                  Center(
+                    child: SizedBox(
+                      width: 210,
+                      height: 44,
+                      child: Container(
+                        decoration: const BoxDecoration(
+                          boxShadow: [
+                            BoxShadow(
+                              color: Colors.black,
+                              offset: Offset(0, 4),
+                              blurRadius: 0,
+                            ),
+                          ],
+                          borderRadius: BorderRadius.all(Radius.circular(10)),
+                        ),
+                        child: ElevatedButton(
+                          onPressed: _submitSignUp,
+                          style: ElevatedButton.styleFrom(
+                            backgroundColor: ColorManager.gold,
+                            foregroundColor: Colors.black,
+                            elevation: 0,
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(10),
+                              side: const BorderSide(
+                                color: Colors.black,
+                                width: 1.5,
+                              ),
+                            ),
+                          ),
+                          child: const Text(
+                            'Sign Up',
+                            style: TextStyle(
+                              fontSize: 18,
+                              fontWeight: FontWeight.w800,
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 10),
+                ],
+              ),
             ),
           ),
-        ),
-        const SizedBox(width: 12),
-      ],
-    ),
-  );
-}
+          const SizedBox(width: 12),
+        ],
+      ),
+    );
+  }
 }
 
-// --- HELPER WIDGETS (Kept the same) ---
+/// "Welcome to GradLaunch" + subtitle
 class SignUpTitle extends StatelessWidget {
   const SignUpTitle({super.key});
 
@@ -324,10 +379,17 @@ class SignUpTitle extends StatelessWidget {
       children: [
         Text.rich(
           TextSpan(
-            style: TextStyle(color: Colors.white, fontSize: 20, fontWeight: FontWeight.bold),
+            style: TextStyle(
+              color: Colors.white,
+              fontSize: 20,
+              fontWeight: FontWeight.bold,
+            ),
             children: [
               TextSpan(text: 'Welcome to '),
-              TextSpan(text: 'GradLaunch', style: TextStyle(color: ColorManager.gold)),
+              TextSpan(
+                text: 'GradLaunch',
+                style: TextStyle(color: ColorManager.gold),
+              ),
             ],
           ),
         ),
@@ -342,6 +404,7 @@ class SignUpTitle extends StatelessWidget {
   }
 }
 
+/// The cream rounded card that holds the form
 class CreamCard extends StatelessWidget {
   final Widget child;
   const CreamCard({super.key, required this.child});
@@ -359,7 +422,11 @@ class CreamCard extends StatelessWidget {
             color: ColorManager.beige,
             borderRadius: BorderRadius.circular(22),
             boxShadow: const [
-              BoxShadow(color: Colors.black45, offset: Offset(0, 4), blurRadius: 6),
+              BoxShadow(
+                color: Colors.black45,
+                offset: Offset(0, 4),
+                blurRadius: 6,
+              ),
             ],
           ),
           child: child,
@@ -369,6 +436,7 @@ class CreamCard extends StatelessWidget {
   }
 }
 
+/// Small square back button (top-left)
 class SquareIconButton extends StatelessWidget {
   final IconData icon;
   final VoidCallback onTap;

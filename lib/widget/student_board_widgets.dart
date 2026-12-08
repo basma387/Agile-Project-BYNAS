@@ -1,6 +1,12 @@
+// Needs the google_fonts package:  flutter pub add google_fonts
+// (If you don't want the package, only change the `studentMono` function below.)
+
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 
+/// ------------------------------------------------------------
+/// Font: change ONLY this function if you want a different font
+/// ------------------------------------------------------------
 TextStyle studentMono({
   required double size,
   FontWeight weight = FontWeight.w500,
@@ -13,8 +19,19 @@ TextStyle studentMono({
     color: color,
     height: height,
   );
+  // Without google_fonts use this instead:
+  // return TextStyle(
+  //   fontFamily: 'monospace',
+  //   fontSize: size,
+  //   fontWeight: weight,
+  //   color: color,
+  //   height: height,
+  // );
 }
 
+/// ------------------------------------------------------------
+/// Colors (prefixed with Student so they never clash with your own classes)
+/// ------------------------------------------------------------
 class StudentPalette {
   static const navy = Color(0xFF0D1F26);
   static const gold = Color(0xFFE5A23D);
@@ -34,7 +51,6 @@ class StudentPalette {
 enum OpportunityStatus { none, applied, accepted, rejected, shortlisted }
 
 class StudentOpportunity {
-  final String id;
   final String company;
   final String initials;
   final String title;
@@ -44,7 +60,6 @@ class StudentOpportunity {
   OpportunityStatus status;
 
   StudentOpportunity({
-    required this.id,
     required this.company,
     required this.initials,
     required this.title,
@@ -59,11 +74,9 @@ class StudentOpportunity {
 /// Header (no title in this design)
 /// ------------------------------------------------------------
 class StudentBoardHeader extends StatelessWidget {
-  const StudentBoardHeader({required this.onBack
-  ,  this.onProfileTap,});
+  const StudentBoardHeader({required this.onBack});
 
   final VoidCallback onBack;
-  final VoidCallback? onProfileTap;
 
   @override
   Widget build(BuildContext context) {
@@ -78,6 +91,7 @@ class StudentBoardHeader extends StatelessWidget {
       ),
       child: Stack(
         children: [
+          // Back button
           Positioned(
             left: 45,
             top: top + 67,
@@ -130,21 +144,18 @@ class StudentBoardHeader extends StatelessWidget {
           Positioned(
             right: 45,
             top: top + 52,
-            child: GestureDetector(
-              onTap: onProfileTap, 
-              child: Container(
-                width: 78,
-                height: 78,
-                alignment: Alignment.center,
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  border: Border.all(color: StudentPalette.gold, width: 3),
-                ),
-                child: const Icon(
-                  Icons.person_rounded,
-                  size: 46,
-                  color: StudentPalette.cream,
-                ),
+            child: Container(
+              width: 78,
+              height: 78,
+              alignment: Alignment.center,
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                border: Border.all(color: StudentPalette.gold, width: 3),
+              ),
+              child: const Icon(
+                Icons.person_rounded,
+                size: 46,
+                color: StudentPalette.cream,
               ),
             ),
           ),

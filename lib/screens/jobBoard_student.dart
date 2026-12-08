@@ -1,38 +1,54 @@
-import 'package:bynas/screens/job_details_screen.dart';
-import 'package:bynas/screens/student_profile_screen.dart';
 import 'package:flutter/material.dart';
-import 'package:cloud_firestore/cloud_firestore.dart';
-import 'package:firebase_auth/firebase_auth.dart';
 import 'package:bynas/widget/student_board_widgets.dart';
-import 'package:bynas/models/job_posting.dart';
 
+/// ------------------------------------------------------------
+/// Screen
+/// ------------------------------------------------------------
 class JobBoardStudent extends StatefulWidget {
   const JobBoardStudent({super.key, this.onDetails, this.onBack});
 
+  /// Called when "Details" is tapped. If null, the built-in details page opens.
   final void Function(StudentOpportunity opportunity)? onDetails;
+
+  /// Called when "<" is tapped. If null, it just goes back (pop).
   final VoidCallback? onBack;
 
   @override
-  State<JobBoardStudent> createState() => _JobBoardStudentState();
+  State<JobBoardStudent> createState() =>
+      _JobBoardStudentState();
 }
 
-class _JobBoardStudentState extends State<JobBoardStudent> {
+class _JobBoardStudentState
+    extends State<JobBoardStudent> {
   static const double _sidePadding = 42;
   static const List<String> _filters = [
-    'All', 'Saved', 'Applied', 'Accepted', 'Rejected', 'Shortlisted',
+    'All',
+    'Saved',
+    'Applied',
+    'Accepted',
+    'Rejected',
+    'Shortlisted',
   ];
 
   int _selected = 0;
-  final String currentUserId = FirebaseAuth.instance.currentUser!.uid;
 
-  String _getInitials(String name) {
-    if (name.trim().isEmpty) return 'CO';
-    final words = name.trim().split(RegExp(r'\s+'));
-    if (words.length == 1) {
-      return words[0].substring(0, words[0].length >= 2 ? 2 : 1).toUpperCase();
-    }
-    return (words[0][0] + words[1][0]).toUpperCase();
-  }
+  final List<StudentOpportunity> _opportunities = [
+    StudentOpportunity(
+      company: 'Canopy Labs',
+      initials: 'CL',
+      title: 'Frontend & Flutter Engineering Intern',
+      pay: '\$38/hr',
+      details: 'Remote.12 Weeks',
+      saved: true,
+    ),
+    StudentOpportunity(
+      company: 'Studio Meadow',
+      initials: 'SM',
+      title: 'Product Design (UI/UX) Intern',
+      pay: 'Unpaid',
+      details: 'Hybrid.6 Weeks',
+    ),
+  ];
 
   void _openDetails(StudentOpportunity o) {
     final callback = widget.onDetails;
@@ -43,29 +59,142 @@ class _JobBoardStudentState extends State<JobBoardStudent> {
     Navigator.push(
       context,
       MaterialPageRoute(
-        builder: (_) => JobDetailsScreen(jobId: o.id), 
+        builder: (_) => _OpportunityDetailsScreen(opportunity: o),
       ),
     );
   }
 
   bool _matches(StudentOpportunity o) {
     switch (_selected) {
-      case 1: return o.saved;
-      case 2: return o.status != OpportunityStatus.none; // Applied
-      case 3: return o.status == OpportunityStatus.accepted;
-      case 4: return o.status == OpportunityStatus.rejected;
-      case 5: return o.status == OpportunityStatus.shortlisted;
-      default: return true; // All
+      case 1:
+        return o.saved;
+      case 2:
+        return o.status != OpportunityStatus.none;
+      case 3:
+        return o.status == OpportunityStatus.accepted;
+      case 4:
+        return o.status == OpportunityStatus.rejected;
+      case 5:
+        return o.status == OpportunityStatus.shortlisted;
+      default:
+        return true;
     }
   }
 
-  Future<void> _toggleSaved(String jobId, bool currentlySaved) async {
-    final collection = FirebaseFirestore.instance.collection('saved_jobs');
-    if (currentlySaved) {
-      final docs = await collection.where('studentId', isEqualTo: currentUserId).where('jobId', isEqualTo: jobId).get();
-      for (var doc in docs.docs) { await doc.reference.delete(); }
-    } else {
-      await collection.add({'studentId': currentUserId, 'jobId': jobId, 'savedAt': FieldValue.serverTimestamp()});
+  @override
+  Widget build(BuildContext context) {
+    final visible = _opportunities.where(_matches).toList();
+
+    return Scaffold(
+      backgroundColor: StudentPalette.cream,
+      body: Column(
+        children: [
+          StudentBoardHeader(
+            onBack: widget.onBack ??
+                () {
+                  Navigator.maybePop(context);
+                },
+          ),
+          Expanded(
+            child: CustomScrollView(
+              slivers: [
+                SliverToBoxAdapter(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      const SizedBox(height: 29),
+                      Padding(
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: _sidePadding),
+                        child: StudentFilterBar(
+                          labels: _filters,
+                          selected: _selected,
+                          onSelected: (i) => setState(() => _selected = i),
+                        ),
+                      ),
+                      const SizedBox(height: 28),
+                      Padding(
+                        padding: const EdgeInsets.only(left: 20),
+                        child: Text(
+                          'Opportunities',
+                          style: studentMono(
+                            size: 21,
+                            weight: FontWeight.w700,
+                            color: StudentPalette.teal,
+                          ),
+                        ),
+                      ),
+                      const SizedBox(height: 30),
+                    ],
+                  ),
+                ),
+                if (visible.isEmpty)
+                  SliverToBoxAdapter(
+                    child: Padding(
+                      padding: const EdgeInsets.all(32),
+                      child: Center(
+                        child: Text(
+                          'No opportunities here yet',
+                          style: studentMono(size: 16, color: StudentPalette.teal),
+                        ),
+                      ),
+                    ),
+                  )
+                else
+                  SliverPadding(
+                    padding: const EdgeInsets.fromLTRB(
+                        _sidePadding, 0, _sidePadding, 32),
+                    sliver: SliverGrid(
+                      gridDelegate:
+                          const SliverGridDelegateWithMaxCrossAxisExtent(
+                        maxCrossAxisExtent: 480,
+                        mainAxisSpacing: 36,
+                        crossAxisSpacing: 100,
+                        mainAxisExtent: 195,
+                      ),
+                      delegate: SliverChildBuilderDelegate(
+                        (context, index) {
+                          final o = visible[index];
+                          return StudentOpportunityCard(
+                            opportunity: o,
+                            onToggleSaved: () =>
+                                setState(() => o.saved = !o.saved),
+                            onDetails: () => _openDetails(o),
+                          );
+                        },
+                        childCount: visible.length,
+                      ),
+                    ),
+                  ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// ------------------------------------------------------------
+/// Details page (opens from the "Details" button)
+/// ------------------------------------------------------------
+class _OpportunityDetailsScreen extends StatelessWidget {
+  const _OpportunityDetailsScreen({required this.opportunity});
+
+  final StudentOpportunity opportunity;
+
+  String get _statusLabel {
+    switch (opportunity.status) {
+      case OpportunityStatus.applied:
+        return 'Applied';
+      case OpportunityStatus.accepted:
+        return 'Accepted';
+      case OpportunityStatus.rejected:
+        return 'Rejected';
+      case OpportunityStatus.shortlisted:
+        return 'Shortlisted';
+      case OpportunityStatus.none:
+        return 'Not applied yet';
     }
   }
 
@@ -76,130 +205,142 @@ class _JobBoardStudentState extends State<JobBoardStudent> {
       body: Column(
         children: [
           StudentBoardHeader(
-            onBack: widget.onBack ?? () => Navigator.maybePop(context),
-            onProfileTap: () {
-              Navigator.push(
-                context,
-                MaterialPageRoute(builder: (context) => const StudentProfileScreen()),
-              );
+            onBack: () {
+              Navigator.maybePop(context);
             },
           ),
           Expanded(
-            // 1. Listen to SAVED jobs
-            child: StreamBuilder<QuerySnapshot>(
-              stream: FirebaseFirestore.instance.collection('saved_jobs').where('studentId', isEqualTo: currentUserId).snapshots(),
-              builder: (context, savedSnapshot) {
-                final savedJobIds = savedSnapshot.data?.docs.map((doc) => doc['jobId'] as String).toSet() ?? {};
-
-                // 2. Listen to APPLICATIONS
-                return StreamBuilder<QuerySnapshot>(
-                  stream: FirebaseFirestore.instance.collection('applications').where('studentId', isEqualTo: currentUserId).snapshots(),
-                  builder: (context, appSnapshot) {
-                    // Create a map of JobId -> Status
-                    final Map<String, OpportunityStatus> applicationStatuses = {};
-                    if (appSnapshot.hasData) {
-                      for (var doc in appSnapshot.data!.docs) {
-                        final data = doc.data() as Map<String, dynamic>;
-                        final jobId = data['jobId'];
-                        final statusStr = data['status'] ?? 'none';
-                        
-                        OpportunityStatus status = OpportunityStatus.none;
-                        if (statusStr == 'applied') status = OpportunityStatus.applied;
-                        if (statusStr == 'accepted') status = OpportunityStatus.accepted;
-                        if (statusStr == 'rejected') status = OpportunityStatus.rejected;
-                        if (statusStr == 'shortlisted') status = OpportunityStatus.shortlisted;
-                        
-                        // If a student applies, default to 'applied' if the company hasn't updated it yet
-                        applicationStatuses[jobId] = status == OpportunityStatus.none ? OpportunityStatus.applied : status;
-                      }
-                    }
-
-                    // 3. Listen to JOB POSTINGS
-                    return StreamBuilder<QuerySnapshot>(
-                      stream: FirebaseFirestore.instance.collection('job_postings').where('status', isEqualTo: 'approved').snapshots(),
-                      builder: (context, jobSnapshot) {
-                        if (jobSnapshot.connectionState == ConnectionState.waiting || savedSnapshot.connectionState == ConnectionState.waiting) {
-                          return const Center(child: CircularProgressIndicator());
-                        }
-
-                        if (!jobSnapshot.hasData || jobSnapshot.data!.docs.isEmpty) {
-                          return Center(child: Text('No opportunities available.', style: studentMono(size: 16, color: StudentPalette.teal)));
-                        }
-
-                        final List<StudentOpportunity> opportunities = jobSnapshot.data!.docs.map((doc) {
-                          final job = JobPosting.fromFirestore(doc);
-                          return StudentOpportunity(
-                            id: job.id,
-                            company: job.companyNameCopy,
-                            initials: _getInitials(job.companyNameCopy),
-                            title: job.title,
-                            pay: job.compensation,
-                            details: job.arrangement,
-                            saved: savedJobIds.contains(job.id),
-                            status: applicationStatuses[job.id] ?? OpportunityStatus.none,
-                          );
-                        }).toList();
-
-                        final visible = opportunities.where(_matches).toList();
-
-                        return CustomScrollView(
-                          slivers: [
-                            SliverToBoxAdapter(
+            child: SingleChildScrollView(
+              padding: const EdgeInsets.fromLTRB(42, 36, 42, 40),
+              child: Center(
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 560),
+                  child: Container(
+                    width: double.infinity,
+                    padding: const EdgeInsets.fromLTRB(22, 24, 22, 24),
+                    decoration: BoxDecoration(
+                      color: StudentPalette.white,
+                      borderRadius: BorderRadius.circular(32),
+                      border: Border.all(color: StudentPalette.black, width: 2.5),
+                      boxShadow: const [
+                        BoxShadow(
+                          color: StudentPalette.black,
+                          offset: Offset(3, 6),
+                          blurRadius: 0,
+                        ),
+                      ],
+                    ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Row(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Container(
+                              width: 76,
+                              height: 72,
+                              alignment: Alignment.center,
+                              decoration: BoxDecoration(
+                                color: StudentPalette.navy,
+                                borderRadius: BorderRadius.circular(10),
+                              ),
+                              child: Text(
+                                opportunity.initials,
+                                style: studentMono(
+                                  size: 34,
+                                  weight: FontWeight.w700,
+                                  color: StudentPalette.cream,
+                                ),
+                              ),
+                            ),
+                            const SizedBox(width: 14),
+                            Expanded(
                               child: Column(
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
-                                  const SizedBox(height: 29),
-                                  Padding(
-                                    padding: const EdgeInsets.symmetric(horizontal: _sidePadding),
-                                    child: StudentFilterBar(
-                                      labels: _filters,
-                                      selected: _selected,
-                                      onSelected: (i) => setState(() => _selected = i),
+                                  Text(
+                                    opportunity.company,
+                                    style: studentMono(
+                                      size: 17,
+                                      color: StudentPalette.teal,
                                     ),
                                   ),
-                                  const SizedBox(height: 28),
-                                  Padding(
-                                    padding: const EdgeInsets.only(left: 20),
-                                    child: Text('Opportunities', style: studentMono(size: 21, weight: FontWeight.w700, color: StudentPalette.teal)),
+                                  const SizedBox(height: 4),
+                                  Text(
+                                    opportunity.title,
+                                    style: studentMono(
+                                      size: 21,
+                                      weight: FontWeight.w700,
+                                      height: 1.3,
+                                    ),
                                   ),
-                                  const SizedBox(height: 30),
                                 ],
                               ),
                             ),
-                            if (visible.isEmpty)
-                              SliverToBoxAdapter(
-                                child: Padding(
-                                  padding: const EdgeInsets.all(32),
-                                  child: Center(child: Text('No opportunities here yet', style: studentMono(size: 16, color: StudentPalette.teal))),
-                                ),
-                              )
-                            else
-                              SliverPadding(
-                                padding: const EdgeInsets.fromLTRB(_sidePadding, 0, _sidePadding, 32),
-                                sliver: SliverGrid(
-                                  gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
-                                    maxCrossAxisExtent: 480, mainAxisSpacing: 36, crossAxisSpacing: 100, mainAxisExtent: 195,
-                                  ),
-                                  delegate: SliverChildBuilderDelegate(
-                                    (context, index) {
-                                      final o = visible[index];
-                                      return StudentOpportunityCard(
-                                        opportunity: o,
-                                        onToggleSaved: () => _toggleSaved(o.id, o.saved),
-                                        onDetails: () => _openDetails(o),
-                                      );
-                                    },
-                                    childCount: visible.length,
-                                  ),
-                                ),
-                              ),
                           ],
-                        );
-                      },
-                    );
-                  },
-                );
-              },
+                        ),
+                        const SizedBox(height: 20),
+                        const Divider(
+                          height: 1,
+                          thickness: 1,
+                          color: StudentPalette.divider,
+                        ),
+                        const SizedBox(height: 18),
+                        Wrap(
+                          spacing: 10,
+                          runSpacing: 10,
+                          children: [
+                            StudentPill(
+                              text: opportunity.pay,
+                              background: StudentPalette.payBg,
+                              border: StudentPalette.gold,
+                              fontSize: 15,
+                            ),
+                            StudentPill(
+                              text: opportunity.details,
+                              background: StudentPalette.modeBg,
+                              border: StudentPalette.modeBorder,
+                              fontSize: 15,
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 22),
+                        Text(
+                          'Status',
+                          style: studentMono(
+                            size: 15,
+                            color: StudentPalette.teal,
+                          ),
+                        ),
+                        const SizedBox(height: 4),
+                        Text(
+                          _statusLabel,
+                          style: studentMono(
+                            size: 19,
+                            weight: FontWeight.w700,
+                          ),
+                        ),
+                        const SizedBox(height: 18),
+                        Text(
+                          'Saved',
+                          style: studentMono(
+                            size: 15,
+                            color: StudentPalette.teal,
+                          ),
+                        ),
+                        const SizedBox(height: 4),
+                        Text(
+                          opportunity.saved ? 'Yes' : 'No',
+                          style: studentMono(
+                            size: 19,
+                            weight: FontWeight.w700,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
             ),
           ),
         ],
