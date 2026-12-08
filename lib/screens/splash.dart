@@ -1,7 +1,6 @@
 import 'package:bynas/theme/colors.dart';
 import 'package:bynas/theme/textStyles.dart';
 import 'package:flutter/material.dart';
-import 'form.dart';
 
 class SplashScreen extends StatelessWidget {
   const SplashScreen({super.key});
