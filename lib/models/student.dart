@@ -1,7 +1,7 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 
 class Student {
-  final String id; // Firebase Auth uid
+  final String id; 
   final String name;
   final String majorOrJobTitle;
   final String country;

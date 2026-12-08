@@ -1,33 +1,19 @@
 import 'package:flutter/material.dart';
+import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 enum ApplicantStatus { none, accepted, rejected, shortlisted }
 
-class ApplicantItem {
-  final String id;
-  final String name;
-  final String cvUrl;
-  final String timeAgo;
-  ApplicantStatus status;
-
-  ApplicantItem({
-    required this.id,
-    required this.name,
-    required this.cvUrl,
-    required this.timeAgo,
-    this.status = ApplicantStatus.none,
-  });
-}
-
 class JobApplicantsViewScreen extends StatefulWidget {
+  final String jobId; 
   final String jobTitle;
   final int newApplicantsCount;
-  final List<ApplicantItem>? initialApplicants;
 
   const JobApplicantsViewScreen({
     super.key,
-    this.jobTitle = 'Product Design (UI/UX) Intern',
-    this.newApplicantsCount = 4,
-    this.initialApplicants,
+    required this.jobId,
+    required this.jobTitle,
+    this.newApplicantsCount = 0,
   });
 
   @override
@@ -44,68 +30,20 @@ class _JobApplicantsViewScreenState extends State<JobApplicantsViewScreen> {
   static const Color _applicantCardBg = Color(0xFFF7E5C8);
   static const Color _rejectRed = Color(0xFFE5243B);
 
-  late final List<ApplicantItem> _applicants;
-
-  @override
-  void initState() {
-    super.initState();
-    _applicants = widget.initialApplicants ??
-        [
-          ApplicantItem(
-            id: '1',
-            name: 'Jane Doe',
-            cvUrl: 'https://www.CVLink.com',
-            timeAgo: '2h',
-          ),
-          ApplicantItem(
-            id: '2',
-            name: 'John Smith',
-            cvUrl: 'https://www.CVLink.com',
-            timeAgo: '4h',
-          ),
-        ];
-  }
-
   void _handleBack() {
-    if (Navigator.canPop(context)) {
-      Navigator.pop(context);
-    } else {
-      _showSnack('أنتِ بالفعل على شاشة Job Postings');
-    }
+    if (Navigator.canPop(context)) Navigator.pop(context);
   }
 
-  void _handleStatusAction(ApplicantItem applicant, ApplicantStatus targetStatus) {
-    final index = _applicants.indexWhere((item) => item.id == applicant.id);
-    if (index == -1) return;
-
-    final currentStatus = _applicants[index].status;
-
-    if (currentStatus == targetStatus) {
-      _showSnack('${applicant.name} تم تحديد حالته بالفعل');
-      return;
+  // Update Firestore when company clicks Accept/Reject/Shortlist
+  Future<void> _updateStatus(String appId, String targetStatus) async {
+    try {
+      await FirebaseFirestore.instance.collection('applications').doc(appId).update({
+        'status': targetStatus,
+      });
+      _showSnack('Status updated to $targetStatus');
+    } catch (e) {
+      _showSnack('Error updating status');
     }
-
-    setState(() {
-      _applicants[index].status = targetStatus;
-    });
-
-    final label = switch (targetStatus) {
-      ApplicantStatus.accepted => 'Accepted',
-      ApplicantStatus.rejected => 'Rejected',
-      ApplicantStatus.shortlisted => 'Shortlisted',
-      ApplicantStatus.none => 'Updated',
-    };
-
-    _showSnack('${applicant.name} → $label');
-  }
-
-  void _handleCvTap(String url) {
-    final trimmed = url.trim();
-    if (trimmed.isEmpty) {
-      _showSnack('رابط السيرة الذاتية غير متاح');
-      return;
-    }
-    _showSnack('CV Link: $trimmed');
   }
 
   void _showSnack(String message) {
@@ -117,9 +55,23 @@ class _JobApplicantsViewScreenState extends State<JobApplicantsViewScreen> {
           content: Text(message),
           backgroundColor: _headerDark,
           behavior: SnackBarBehavior.floating,
-          duration: const Duration(seconds: 2),
         ),
       );
+  }
+
+  void _handleCvTap(String url) async {
+    final trimmed = url.trim();
+    if (trimmed.isEmpty) {
+      _showSnack('CV link is not available');
+      return;
+    }
+    
+    final uri = Uri.parse(trimmed);
+    if (await canLaunchUrl(uri)) {
+      await launchUrl(uri, mode: LaunchMode.externalApplication);
+    } else {
+      _showSnack('Could not open link');
+    }
   }
 
   @override
@@ -133,7 +85,7 @@ class _JobApplicantsViewScreenState extends State<JobApplicantsViewScreen> {
           const Padding(
             padding: EdgeInsets.symmetric(horizontal: 16),
             child: Text(
-              'Select a job posting to view applicants',
+              'Review Applicants',
               textAlign: TextAlign.center,
               style: TextStyle(
                 fontFamily: 'Courier',
@@ -145,17 +97,37 @@ class _JobApplicantsViewScreenState extends State<JobApplicantsViewScreen> {
           ),
           const Padding(
             padding: EdgeInsets.symmetric(horizontal: 24, vertical: 10),
-            child: Divider(
-              color: Colors.black38,
-              thickness: 1.2,
-              height: 1,
-            ),
+            child: Divider(color: Colors.black38, thickness: 1.2, height: 1),
           ),
           const SizedBox(height: 8),
           Expanded(
-            child: SingleChildScrollView(
-              padding: const EdgeInsets.fromLTRB(20, 4, 20, 24),
-              child: _buildJobApplicantsBox(),
+            // Listen to Firestore applications for this specific job
+            child: StreamBuilder<QuerySnapshot>(
+              stream: FirebaseFirestore.instance
+                  .collection('applications')
+                  .where('jobId', isEqualTo: widget.jobId)
+                  .snapshots(),
+              builder: (context, snapshot) {
+                if (snapshot.connectionState == ConnectionState.waiting) {
+                  return const Center(child: CircularProgressIndicator());
+                }
+
+                if (!snapshot.hasData || snapshot.data!.docs.isEmpty) {
+                  return Center(
+                    child: Text(
+                      'No applicants yet.',
+                      style: TextStyle(fontFamily: 'Courier', color: _tealText),
+                    ),
+                  );
+                }
+
+                final applicants = snapshot.data!.docs;
+
+                return SingleChildScrollView(
+                  padding: const EdgeInsets.fromLTRB(20, 4, 20, 24),
+                  child: _buildJobApplicantsBox(applicants),
+                );
+              },
             ),
           ),
         ],
@@ -189,11 +161,7 @@ class _JobApplicantsViewScreenState extends State<JobApplicantsViewScreen> {
                 borderRadius: BorderRadius.circular(12),
                 border: Border.all(color: Colors.white54, width: 1.2),
               ),
-              child: const Icon(
-                Icons.chevron_left,
-                color: _gold,
-                size: 26,
-              ),
+              child: const Icon(Icons.chevron_left, color: _gold, size: 26),
             ),
           ),
           Column(
@@ -206,15 +174,11 @@ class _JobApplicantsViewScreenState extends State<JobApplicantsViewScreen> {
                   color: _headerDark,
                   border: Border.all(color: _gold, width: 2.2),
                 ),
-                child: const Icon(
-                  Icons.school,
-                  color: _gold,
-                  size: 38,
-                ),
+                child: const Icon(Icons.school, color: _gold, size: 38),
               ),
               const SizedBox(height: 8),
               const Text(
-                'Job Postings',
+                'Applicants',
                 style: TextStyle(
                   color: _gold,
                   fontSize: 22,
@@ -223,25 +187,21 @@ class _JobApplicantsViewScreenState extends State<JobApplicantsViewScreen> {
               ),
             ],
           ),
-          InkWell(
-            onTap: () => _showSnack('Profile: SM'),
-            borderRadius: BorderRadius.circular(14),
-            child: Container(
-              width: 50,
-              height: 50,
-              alignment: Alignment.center,
-              decoration: BoxDecoration(
-                color: _badgeSlate,
-                borderRadius: BorderRadius.circular(14),
-                border: Border.all(color: _gold, width: 1.5),
-              ),
-              child: const Text(
-                'SM',
-                style: TextStyle(
-                  color: Colors.white,
-                  fontSize: 17,
-                  fontWeight: FontWeight.w700,
-                ),
+          Container(
+            width: 50,
+            height: 50,
+            alignment: Alignment.center,
+            decoration: BoxDecoration(
+              color: _badgeSlate,
+              borderRadius: BorderRadius.circular(14),
+              border: Border.all(color: _gold, width: 1.5),
+            ),
+            child: const Text(
+              'SM',
+              style: TextStyle(
+                color: Colors.white,
+                fontSize: 17,
+                fontWeight: FontWeight.w700,
               ),
             ),
           ),
@@ -250,7 +210,7 @@ class _JobApplicantsViewScreenState extends State<JobApplicantsViewScreen> {
     );
   }
 
-  Widget _buildJobApplicantsBox() {
+  Widget _buildJobApplicantsBox(List<QueryDocumentSnapshot> applicants) {
     return Container(
       width: double.infinity,
       padding: const EdgeInsets.fromLTRB(16, 18, 16, 18),
@@ -259,11 +219,7 @@ class _JobApplicantsViewScreenState extends State<JobApplicantsViewScreen> {
         borderRadius: BorderRadius.circular(24),
         border: Border.all(color: _black, width: 2.2),
         boxShadow: const [
-          BoxShadow(
-            color: Colors.black38,
-            offset: Offset(0, 5),
-            blurRadius: 3,
-          ),
+          BoxShadow(color: Colors.black38, offset: Offset(0, 5), blurRadius: 3),
         ],
       ),
       child: Column(
@@ -279,42 +235,40 @@ class _JobApplicantsViewScreenState extends State<JobApplicantsViewScreen> {
             ),
           ),
           const SizedBox(height: 6),
-          RichText(
-            textAlign: TextAlign.center,
-            text: TextSpan(
-              children: [
-                TextSpan(
-                  text: '${widget.newApplicantsCount} ',
-                  style: const TextStyle(
-                    color: Color(0xFFB57214),
-                    fontSize: 15,
-                    fontWeight: FontWeight.w700,
-                  ),
-                ),
-                const TextSpan(
-                  text: 'New Applicants',
-                  style: TextStyle(
-                    color: _tealText,
-                    fontSize: 14,
-                    fontStyle: FontStyle.italic,
-                    fontWeight: FontWeight.w600,
-                  ),
-                ),
-              ],
+          Text(
+            '${applicants.length} Applicants',
+            style: const TextStyle(
+              color: _tealText,
+              fontSize: 14,
+              fontStyle: FontStyle.italic,
+              fontWeight: FontWeight.w600,
             ),
           ),
-          const Divider(
-            color: Colors.black26,
-            thickness: 1.2,
-            height: 18,
-          ),
-          ...List.generate(_applicants.length, (index) {
-            final applicant = _applicants[index];
+          const Divider(color: Colors.black26, thickness: 1.2, height: 18),
+          ...List.generate(applicants.length, (index) {
+            final doc = applicants[index];
+            final data = doc.data() as Map<String, dynamic>;
+            
+            // Format timestamp to "2h ago" etc.
+            String timeAgo = 'Just now';
+            if (data['appliedAt'] != null) {
+              final date = (data['appliedAt'] as Timestamp).toDate();
+              final diff = DateTime.now().difference(date);
+              if (diff.inHours > 0) timeAgo = '${diff.inHours}h';
+              if (diff.inDays > 0) timeAgo = '${diff.inDays}d';
+            }
+
             return Padding(
               padding: EdgeInsets.only(
-                bottom: index == _applicants.length - 1 ? 0 : 12,
+                bottom: index == applicants.length - 1 ? 0 : 12,
               ),
-              child: _buildApplicantCard(applicant),
+              child: _buildApplicantCard(
+                appId: doc.id,
+                name: data['studentName'] ?? 'Unknown Student',
+                cvUrl: data['cvUrl'] ?? '',
+                status: data['status'] ?? 'none',
+                timeAgo: timeAgo,
+              ),
             );
           }),
         ],
@@ -322,7 +276,13 @@ class _JobApplicantsViewScreenState extends State<JobApplicantsViewScreen> {
     );
   }
 
-  Widget _buildApplicantCard(ApplicantItem applicant) {
+  Widget _buildApplicantCard({
+    required String appId,
+    required String name,
+    required String cvUrl,
+    required String status,
+    required String timeAgo,
+  }) {
     return Container(
       width: double.infinity,
       padding: const EdgeInsets.all(12),
@@ -343,11 +303,7 @@ class _JobApplicantsViewScreenState extends State<JobApplicantsViewScreen> {
                   color: _applicantCardBg,
                   border: Border.all(color: _gold, width: 2.2),
                 ),
-                child: const Icon(
-                  Icons.person,
-                  color: _headerDark,
-                  size: 26,
-                ),
+                child: const Icon(Icons.person, color: _headerDark, size: 26),
               ),
               const SizedBox(width: 10),
               Expanded(
@@ -355,7 +311,7 @@ class _JobApplicantsViewScreenState extends State<JobApplicantsViewScreen> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      applicant.name,
+                      name,
                       style: const TextStyle(
                         fontFamily: 'Courier',
                         fontSize: 15,
@@ -365,14 +321,16 @@ class _JobApplicantsViewScreenState extends State<JobApplicantsViewScreen> {
                     ),
                     const SizedBox(height: 2),
                     InkWell(
-                      onTap: () => _handleCvTap(applicant.cvUrl),
+                      // FIXED: Now calls _handleCvTap to open the browser
+                      onTap: () => _handleCvTap(cvUrl), 
                       child: Text(
-                        applicant.cvUrl,
+                        cvUrl,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: const TextStyle(
                           fontFamily: 'Courier',
                           fontSize: 12,
+                          fontWeight: FontWeight.bold, // Made bolder so it looks clickable
                           color: _tealText,
                           decoration: TextDecoration.underline,
                         ),
@@ -383,7 +341,7 @@ class _JobApplicantsViewScreenState extends State<JobApplicantsViewScreen> {
               ),
               const SizedBox(width: 6),
               Text(
-                applicant.timeAgo,
+                timeAgo,
                 style: const TextStyle(
                   fontSize: 12,
                   color: Colors.black54,
@@ -401,12 +359,9 @@ class _JobApplicantsViewScreenState extends State<JobApplicantsViewScreen> {
                   icon: Icons.check,
                   borderColor: _tealText,
                   textColor: _tealText,
-                  isSelected: applicant.status == ApplicantStatus.accepted,
+                  isSelected: status == 'accepted',
                   activeFillColor: _tealText,
-                  onTap: () => _handleStatusAction(
-                    applicant,
-                    ApplicantStatus.accepted,
-                  ),
+                  onTap: () => _updateStatus(appId, 'accepted'),
                 ),
               ),
               const SizedBox(width: 8),
@@ -416,12 +371,9 @@ class _JobApplicantsViewScreenState extends State<JobApplicantsViewScreen> {
                   icon: Icons.close,
                   borderColor: _rejectRed,
                   textColor: _rejectRed,
-                  isSelected: applicant.status == ApplicantStatus.rejected,
+                  isSelected: status == 'rejected',
                   activeFillColor: _rejectRed,
-                  onTap: () => _handleStatusAction(
-                    applicant,
-                    ApplicantStatus.rejected,
-                  ),
+                  onTap: () => _updateStatus(appId, 'rejected'),
                 ),
               ),
               const SizedBox(width: 8),
@@ -431,12 +383,9 @@ class _JobApplicantsViewScreenState extends State<JobApplicantsViewScreen> {
                   icon: null,
                   borderColor: _black,
                   textColor: _black,
-                  isSelected: applicant.status == ApplicantStatus.shortlisted,
+                  isSelected: status == 'shortlisted',
                   activeFillColor: _black,
-                  onTap: () => _handleStatusAction(
-                    applicant,
-                    ApplicantStatus.shortlisted,
-                  ),
+                  onTap: () => _updateStatus(appId, 'shortlisted'),
                 ),
               ),
             ],

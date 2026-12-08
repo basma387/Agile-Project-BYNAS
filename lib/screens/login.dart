@@ -1,4 +1,5 @@
 import 'package:bynas/screens/jobBoard_careerOffice.dart';
+import 'package:bynas/screens/jobBoard_student.dart';
 import 'package:bynas/theme/colors.dart';
 import 'package:bynas/theme/textStyles.dart';
 import 'package:flutter/material.dart';
@@ -78,8 +79,9 @@ class _LoginScreenState extends State<LoginScreen> {
           
         } else {
           // If not in companies, assume Student (or handle error)
-          ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(content: Text('Logged in as Student! (Student Dashboard not imported yet)')),
+          Navigator.pushReplacement(
+            context,
+            MaterialPageRoute(builder:(context) => const JobBoardStudent()),
           );
           
           // Navigator.pushReplacement(
