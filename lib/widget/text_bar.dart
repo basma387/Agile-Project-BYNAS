@@ -2,15 +2,15 @@ import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 
 import '../theme/colors.dart';
-import 'colors.dart';
 
 /// Reusable field widget: label + text field
-/// استخدمه لأي حقل: Name, Job title, Country, Password, DOB, ...
-class LabeledField extends StatelessWidget {
+/// : Name, Job title, Country, Password, DOB, ...
+class LabeledField extends StatefulWidget {
   final String label;
   final String hint;
   final TextEditingController? controller;
   final bool obscure;
+  final bool showVisibilityToggle;
   final int maxLines;
   final TextInputType keyboardType;
   final VoidCallback? onTap;
@@ -22,11 +22,33 @@ class LabeledField extends StatelessWidget {
     required this.hint,
     this.controller,
     this.obscure = false,
+    this.showVisibilityToggle = false,
     this.maxLines = 1,
     this.keyboardType = TextInputType.text,
     this.onTap,
     this.readOnly = false,
   });
+
+  @override
+  State<LabeledField> createState() => _LabeledFieldState();
+}
+
+class _LabeledFieldState extends State<LabeledField> {
+  late bool _isObscured;
+
+  @override
+  void initState() {
+    super.initState();
+    _isObscured = widget.obscure;
+  }
+
+  @override
+  void didUpdateWidget(covariant LabeledField oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.obscure != widget.obscure) {
+      _isObscured = widget.obscure;
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -36,42 +58,65 @@ class LabeledField extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Padding(
-            padding: const EdgeInsets.only(left: 10, bottom: 4),
+            padding: const EdgeInsets.only(left: 4, bottom: 6),
             child: Text(
-              label,
+              widget.label,
               style: const TextStyle(
-                fontFamily: 'monospace',
-                fontWeight: FontWeight.bold,
-                fontSize: 13,
+                fontSize: 14,
+                fontWeight: FontWeight.w700,
                 color: Colors.black,
               ),
             ),
           ),
-          Container(
-            decoration: BoxDecoration(
-              color: Colors.white,
-              borderRadius: BorderRadius.circular(6),
-              boxShadow: const [
-                BoxShadow(
-                    color: Colors.black26, offset: Offset(0, 2), blurRadius: 3),
-              ],
+          TextField(
+            controller: widget.controller,
+            obscureText: widget.showVisibilityToggle ? _isObscured : widget.obscure,
+            maxLines: widget.maxLines,
+            keyboardType: widget.keyboardType,
+            readOnly: widget.readOnly,
+            onTap: widget.onTap,
+            style: const TextStyle(
+              fontSize: 14,
+              color: Colors.black87,
             ),
-            child: TextField(
-              controller: controller,
-              obscureText: obscure,
-              maxLines: maxLines,
-              keyboardType: keyboardType,
-              readOnly: readOnly,
-              onTap: onTap,
-              style: const TextStyle(fontSize: 13),
-              decoration: InputDecoration(
-                hintText: hint,
-                hintStyle: const TextStyle(fontSize: 12, color: Colors.grey),
-                isDense: true,
-                border: InputBorder.none,
-                contentPadding:
-                const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
+            decoration: InputDecoration(
+              hintText: widget.hint,
+              hintStyle: const TextStyle(
+                fontSize: 13,
+                color: Colors.grey,
               ),
+              filled: true,
+              fillColor: Colors.white,
+              contentPadding: const EdgeInsets.symmetric(
+                horizontal: 14,
+                vertical: 12,
+              ),
+              border: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(10),
+                borderSide: const BorderSide(color: Colors.black),
+              ),
+              enabledBorder: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(10),
+                borderSide: const BorderSide(color: Colors.black),
+              ),
+              focusedBorder: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(10),
+                borderSide: const BorderSide(
+                  color: Colors.black,
+                  width: 1.5,
+                ),
+              ),
+              suffixIcon: widget.showVisibilityToggle
+                  ? IconButton(
+                icon: Icon(
+                  _isObscured ? Icons.visibility_off : Icons.visibility,
+                  color: Colors.black87,
+                ),
+                onPressed: () {
+                  setState(() => _isObscured = !_isObscured);
+                },
+              )
+                  : null,
             ),
           ),
         ],
@@ -110,43 +155,40 @@ class CvUploadField extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           const Padding(
-            padding: EdgeInsets.only(left: 10, bottom: 4),
+            padding: EdgeInsets.only(left: 4, bottom: 6),
             child: Text(
               'CV (optional)',
               style: TextStyle(
-                fontFamily: 'monospace',
-                fontWeight: FontWeight.bold,
-                fontSize: 13,
+                fontSize: 14,
+                fontWeight: FontWeight.w700,
                 color: Colors.black,
               ),
             ),
           ),
           InkWell(
             onTap: _pick,
-            borderRadius: BorderRadius.circular(6),
+            borderRadius: BorderRadius.circular(10),
             child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 9),
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
               decoration: BoxDecoration(
                 color: Colors.white,
-                borderRadius: BorderRadius.circular(6),
-                boxShadow: const [
-                  BoxShadow(
-                      color: Colors.black26,
-                      offset: Offset(0, 2),
-                      blurRadius: 3),
-                ],
+                borderRadius: BorderRadius.circular(10),
+                border: Border.all(color: Colors.black),
               ),
               child: Row(
                 children: [
-                  Icon(hasFile ? Icons.description : Icons.upload_file,
-                      color: ColorManager.gold, size: 20),
+                  Icon(
+                    hasFile ? Icons.description : Icons.upload_file,
+                    color: ColorManager.gold,
+                    size: 20,
+                  ),
                   const SizedBox(width: 8),
                   Expanded(
                     child: Text(
                       hasFile ? file!.name : 'Upload your CV (PDF / DOC)',
                       overflow: TextOverflow.ellipsis,
                       style: TextStyle(
-                        fontSize: 12,
+                        fontSize: 13,
                         color: hasFile ? Colors.black : Colors.grey,
                       ),
                     ),
@@ -154,8 +196,11 @@ class CvUploadField extends StatelessWidget {
                   if (hasFile)
                     GestureDetector(
                       onTap: () => onPicked(null),
-                      child: const Icon(Icons.close,
-                          size: 18, color: Colors.black54),
+                      child: const Icon(
+                        Icons.close,
+                        size: 18,
+                        color: Colors.black54,
+                      ),
                     ),
                 ],
               ),

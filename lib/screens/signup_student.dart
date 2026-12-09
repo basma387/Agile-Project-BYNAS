@@ -122,35 +122,52 @@ class _SignUpScreenState extends State<SignUpScreen> {
       body: SafeArea(
         child: Column(
           children: [
-            // Back button
-            Align(
-              alignment: Alignment.centerLeft,
-              child: Padding(
-                padding: const EdgeInsets.all(12),
-                child: SquareIconButton(
-                  icon: Icons.chevron_left,
-                  onTap: () =>
-                  _page == 0 ? Navigator.maybePop(context) : _goTo(0),
+            const SizedBox(height: 10),
+            // --- HEADER SECTION ---
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 20.0),
+              child: SizedBox(
+                width: 700,
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    Container(
+                      decoration: BoxDecoration(
+                        border: Border.all(
+                          color: ColorManager.gold.withValues(alpha: 0.4),
+                        ),
+                        borderRadius: BorderRadius.circular(8),
+                      ),
+                      child: IconButton(
+                        icon: const Icon(
+                          Icons.arrow_back_ios_new,
+                          color: ColorManager.gold,
+                          size: 21,
+                        ),
+                        onPressed: () =>
+                        _page == 0 ? Navigator.maybePop(context) : _goTo(0),
+                      ),
+                    ),
+                    Container(
+                      padding: const EdgeInsets.all(12),
+                      decoration: BoxDecoration(
+                        shape: BoxShape.circle,
+                        border: Border.all(color: ColorManager.gold, width: 2),
+                      ),
+                      child: const Icon(
+                        Icons.school,
+                        color: ColorManager.gold,
+                        size: 60,
+                      ),
+                    ),
+                    const SizedBox(width: 45),
+                  ],
                 ),
               ),
             ),
-            // Logo
-            Container(
-              width: 54,
-              height: 54,
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                border: Border.all(color: ColorManager.gold, width: 1.5),
-              ),
-              child: const Icon(
-                Icons.school,
-                color: ColorManager.gold,
-                size: 28,
-              ),
-            ),
-            const SizedBox(height: 14),
+            const SizedBox(height: 20),
             const SignUpTitle(),
-            const SizedBox(height: 14),
+            const SizedBox(height: 30),
             Expanded(
               child: PageView(
                 controller: _pageController,
@@ -172,6 +189,7 @@ class _SignUpScreenState extends State<SignUpScreen> {
           Expanded(
             child: SingleChildScrollView(
               child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   LabeledField(label: 'Name', hint: 'Name', controller: _name),
                   LabeledField(
@@ -189,6 +207,7 @@ class _SignUpScreenState extends State<SignUpScreen> {
                     hint: 'Password',
                     controller: _password,
                     obscure: true,
+                    showVisibilityToggle: true,
                   ),
                 ],
               ),
@@ -370,31 +389,40 @@ class SignUpTitle extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return const Column(
-      children: [
-        Text.rich(
-          TextSpan(
-            style: TextStyle(
-              color: Colors.white,
-              fontSize: 20,
-              fontWeight: FontWeight.bold,
-            ),
-            children: [
-              TextSpan(text: 'Welcome to '),
-              TextSpan(
-                text: 'GradLaunch',
-                style: TextStyle(color: ColorManager.gold),
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 20.0),
+      child: Column(
+        children: [
+          RichText(
+            textAlign: TextAlign.center,
+            text: const TextSpan(
+              style: TextStyle(
+                fontSize: 32,
+                fontWeight: FontWeight.w800,
+                color: Colors.white,
+                fontFamily: 'Plus Jakarta Sans',
               ),
-            ],
+              children: [
+                TextSpan(text: 'Welcome to '),
+                TextSpan(
+                  text: 'GradLaunch',
+                  style: TextStyle(color: ColorManager.gold),
+                ),
+              ],
+            ),
           ),
-        ),
-        SizedBox(height: 4),
-        Text(
-          'Sign up to find jobs and internships to launch your career.',
-          style: TextStyle(color: Colors.white, fontSize: 10),
-          textAlign: TextAlign.center,
-        ),
-      ],
+          const SizedBox(height: 10),
+          Text(
+            'Sign up to find jobs and internships to launch your career.',
+            style: TextStyle(
+              fontSize: 14,
+              fontWeight: FontWeight.w500,
+              color: Colors.white.withValues(alpha: 0.8),
+            ),
+            textAlign: TextAlign.center,
+          ),
+        ],
+      ),
     );
   }
 }
@@ -408,23 +436,27 @@ class CreamCard extends StatelessWidget {
   Widget build(BuildContext context) {
     return Align(
       alignment: Alignment.topCenter,
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 680),
-        child: Container(
-          margin: const EdgeInsets.symmetric(horizontal: 20),
-          padding: const EdgeInsets.fromLTRB(16, 16, 4, 16),
-          decoration: BoxDecoration(
-            color: ColorManager.beige,
-            borderRadius: BorderRadius.circular(22),
-            boxShadow: const [
-              BoxShadow(
-                color: Colors.black45,
-                offset: Offset(0, 4),
-                blurRadius: 6,
-              ),
-            ],
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.only(left: 20, right: 20, bottom: 20),
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 700),
+          child: Container(
+            width: 700,
+            padding: const EdgeInsets.fromLTRB(40, 36, 16, 36),
+            decoration: BoxDecoration(
+              color: ColorManager.beige,
+              borderRadius: BorderRadius.circular(30),
+              border: Border.all(color: Colors.black, width: 1.5),
+              boxShadow: const [
+                BoxShadow(
+                  color: Colors.black,
+                  offset: Offset(0, 6),
+                  blurRadius: 0,
+                ),
+              ],
+            ),
+            child: child,
           ),
-          child: child,
         ),
       ),
     );
