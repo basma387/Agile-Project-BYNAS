@@ -1,5 +1,8 @@
-# Stage 1: Build the Flutter web app
-FROM ghcr.io/cirruslabs/flutter:3.50.2 AS builder
+FROM ghcr.io/cirruslabs/flutter:3.44.0 AS builder
+
+# Upgrade Flutter to a version with Dart >= 3.13.0
+RUN git -C /sdks/flutter fetch --tags && git -C /sdks/flutter checkout 3.47.8
+
 WORKDIR /app
 
 # Copy pubspec files first for dependency caching
@@ -21,9 +24,8 @@ RUN rm -rf /usr/share/nginx/html/*
 # Copy built web assets
 COPY --from=builder /app/build/web /usr/share/nginx/html
 
-# Copy Nginx config (see below)
+# Copy Nginx config
 COPY nginx.conf /etc/nginx/conf.d/default.conf
 
-# Render uses the PORT environment variable
 EXPOSE 80
 CMD ["nginx", "-g", "daemon off;"]
