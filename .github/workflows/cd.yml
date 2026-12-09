@@ -1,0 +1,13 @@
+name: CD
+
+on:
+  push:
+    tags: ["v*"]
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment: production
+    steps:
+      - name: Trigger Render deploy
+        run: curl --fail -X POST "${{ secrets.RENDER_DEPLOY_HOOK }}"
