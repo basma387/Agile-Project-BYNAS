@@ -1,7 +1,5 @@
 import 'package:flutter/material.dart';
-
 import '../theme/colors.dart';
-import 'colors.dart';
 
 /// The golden "Sign Up" button
 class SignUpButton extends StatelessWidget {
