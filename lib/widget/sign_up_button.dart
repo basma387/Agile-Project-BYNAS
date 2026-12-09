@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'colors.dart';
 import '../theme/colors.dart';
 
 /// The golden "Sign Up" button
