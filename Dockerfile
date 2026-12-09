@@ -1,5 +1,5 @@
 # Stage 1: Build the Flutter web app
-FROM ghcr.io/cirruslabs/flutter:3.29.0 AS builder
+FROM ghcr.io/cirruslabs/flutter:3.47.5 AS builder
 WORKDIR /app
 
 # Copy pubspec files first for dependency caching
