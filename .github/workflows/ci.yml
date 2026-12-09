@@ -19,6 +19,7 @@ jobs:
       - run: flutter pub get
 
       - name: Lint (Analyze)
+        # ADDED --no-fatal-infos SO DEPRECATIONS DON'T FAIL THE BUILD
         run: flutter analyze --no-fatal-infos
 
       - name: Test
@@ -31,10 +32,11 @@ jobs:
       - uses: actions/checkout@v4
 
       - name: Build Docker image
-        run: docker build -t registration-api:${github.sha} .
+        # FIXED: Changed ${github.sha} to ${{ github.sha }}
+        run: docker build -t registration-api:${{ github.sha }} .
 
       - name: Smoke test
         run: |
-          docker run -d -p 8080:80 --name app registration-api:${github.sha}
+          docker run -d -p 8080:80 --name app registration-api:${{ github.sha }}
           sleep 5
           curl --fail http://localhost:8080/health
