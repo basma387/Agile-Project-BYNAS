@@ -4,6 +4,7 @@ import '../theme/colors.dart';
 import '../widget/text_bar.dart';
 import 'jobBoard_student.dart';
 
+
 /// ------------------------------------------------------------
 /// Sign up screen (2 steps)
 /// ------------------------------------------------------------
