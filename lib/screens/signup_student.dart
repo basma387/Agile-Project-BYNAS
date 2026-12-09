@@ -6,10 +6,6 @@ import '../theme/colors.dart';
 import '../widget/text_bar.dart';
 import 'jobBoard_student.dart';
 
-import '../theme/colors.dart';
-import '../widget/text_bar.dart';
-// Import your student job board screen file with the exact path in your project:
-import 'jobBoard_student.dart';
 
 /// ------------------------------------------------------------
 /// Sign up screen (2 steps)
