@@ -9,6 +9,6 @@ void main() {
 
     // Verify that the SplashScreen or initial route is loaded
     // (Adjust 'SplashScreen' to whatever widget your app actually loads first)
-    expect(find.byType(MaterialApp), findsOneWidget);
+    expect(find.byType(MaterialApp), findsOneWidget); 
   });
 }

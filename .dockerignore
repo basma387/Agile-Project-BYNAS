@@ -1,0 +1,13 @@
+.git/
+.dart_tool/
+.packages
+build/
+ios/
+android/
+macos/
+linux/
+windows/
+test/
+*.md
+.metadata
+analysis_options.yaml

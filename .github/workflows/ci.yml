@@ -1,0 +1,42 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: 'stable'
+          cache: true
+
+      - run: flutter pub get
+
+      - name: Lint (Analyze)
+        # This tells Flutter not to fail on deprecation warnings
+        run: flutter analyze --no-fatal-infos
+
+      - name: Test
+        run: flutter test
+
+  docker:
+    needs: test
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Build Docker image
+        # Fixed the syntax for the commit hash
+        run: docker build -t registration-api:${{ github.sha }} .
+
+      - name: Smoke test
+        run: |
+          docker run -d -p 8080:80 --name app registration-api:${{ github.sha }}
+          sleep 5
+          curl --fail http://localhost:8080/health
